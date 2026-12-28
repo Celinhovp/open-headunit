@@ -6,6 +6,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-debug:
     runs-on: ubuntu-latest
@@ -28,9 +31,14 @@ jobs:
       - name: Build githubDebug APK
         run: ./gradlew assembleGithubDebug
 
-      - name: Upload Debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: open-headunit-github-debug
-          path: app/build/outputs/apk/github/debug/*.apk
-          if-no-files-found: error
+      - name: Publish Debug APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/github/debug/*.apk | head -n 1)
+          echo "Publishing $APK"
+          gh release view debug-latest >/dev/null 2>&1 || \
+            gh release create debug-latest --target "${{ github.sha }}" --prerelease \
+              --title "Open Headunit — Debug (latest)" \
+              --notes "Build automática gerada pelo GitHub Actions a partir da branch main."
+          gh release upload debug-latest "$APK" --clobber
