@@ -357,12 +357,24 @@ class HiCarBtServer(
     }
 
     private fun enableDiscoverable() {
+        val adapter = bluetoothAdapter ?: return
         try {
-            val adapter = bluetoothAdapter ?: return
+            // Android <= 11 / some head units expose setScanMode(int, int)
             val method = adapter.javaClass.getMethod("setScanMode", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
             method.invoke(adapter, BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE, 3600)
             Log.i(TAG, "Set Bluetooth scan mode to CONNECTABLE_DISCOVERABLE (3600s)")
             callback.onStatus("BT discoverable & connectable enabled")
+        } catch (_: NoSuchMethodException) {
+            try {
+                // Android 12+ changed signature on some ROMs to setScanMode(int)
+                val method = adapter.javaClass.getMethod("setScanMode", Int::class.javaPrimitiveType)
+                method.invoke(adapter, BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE)
+                Log.i(TAG, "Set Bluetooth scan mode to CONNECTABLE_DISCOVERABLE")
+                callback.onStatus("BT discoverable & connectable enabled")
+            } catch (_: Exception) {
+                Log.i(TAG, "setScanMode API unavailable on Android ${Build.VERSION.SDK_INT}; relying on BLE advertising / user discoverable prompt")
+                callback.onStatus("BLE advertising active (classic discoverable requires user prompt on Android 12+)")
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to set discoverable: ${e.message}")
         }
@@ -1109,7 +1121,7 @@ class HiCarBtServer(
     }
 
     @SuppressLint("MissingPermission")
-    private fun createGroupInternal() {
+    private fun createGroupInternal(attempt: Int = 0) {
         if (!running.get()) return
         val channel = wifiP2pChannel ?: return
         val listener = object : WifiP2pManager.ActionListener {
@@ -1124,6 +1136,13 @@ class HiCarBtServer(
                     WifiP2pManager.BUSY -> "BUSY"
                     WifiP2pManager.P2P_UNSUPPORTED -> "P2P_UNSUPPORTED"
                     else -> "ERROR ($reason)"
+                }
+                if (reason == WifiP2pManager.BUSY && attempt < 2) {
+                    Log.w(TAG, "createGroup failed: BUSY (attempt ${attempt + 1}), retrying in 1500ms...")
+                    android.os.Handler(Looper.getMainLooper()).postDelayed({
+                        createGroupInternal(attempt + 1)
+                    }, 1500L)
+                    return
                 }
                 Log.w(TAG, "createGroup failed: $msg, trying legacy createGroup...")
                 try {
@@ -1147,12 +1166,13 @@ class HiCarBtServer(
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val config = WifiP2pConfig.Builder()
+                val builder = WifiP2pConfig.Builder()
                     .setNetworkName("DIRECT-HiCar-Pixel")
                     .setPassphrase("12345678")
-                    .setGroupOperatingFrequency(5180)
-                    .build()
-                wifiP2pManager?.createGroup(channel, config, listener)
+                if (attempt == 0) {
+                    builder.setGroupOperatingFrequency(5180)
+                }
+                wifiP2pManager?.createGroup(channel, builder.build(), listener)
                 return
             }
         } catch (e: Exception) {
