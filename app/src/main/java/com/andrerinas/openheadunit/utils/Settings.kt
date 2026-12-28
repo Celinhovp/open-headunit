@@ -990,6 +990,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("carplay-native-enabled", false)
         set(value) { prefs.edit().putBoolean("carplay-native-enabled", value).apply() }
 
+    /** Shows the HiCar (Huawei) receiver tile on Home. */
+    var hiCarEnabled: Boolean
+        get() = prefs.getBoolean("hicar-enabled", false)
+        set(value) { prefs.edit().putBoolean("hicar-enabled", value).apply() }
+
     /** Which network wireless CarPlay puts the iPhone on. WiFi Direct unless the user picks a named network. */
     var carPlayWirelessLink: CarPlayWirelessLink
         get() = CarPlayWirelessLink.byIdOrDefault(prefs.getInt("carplay-wireless-link", -1))

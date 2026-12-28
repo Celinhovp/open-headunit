@@ -258,6 +258,7 @@ object SettingsBackupManager {
         "usb-wireless-dongle" to ValueType.BOOLEAN,
         "carplay-box-enabled" to ValueType.BOOLEAN,
         "carplay-native-enabled" to ValueType.BOOLEAN,
+        "hicar-enabled" to ValueType.BOOLEAN,
         "carplay-wireless-link" to ValueType.INT,
         "carplay-network-ssid" to ValueType.STRING,
         "reopen-on-reconnection" to ValueType.BOOLEAN,

@@ -2,14 +2,14 @@ cmake_minimum_required(VERSION 3.22.1)
 
 project("headunit")
 
+# Force 16 KB memory page size alignment for Android 15+ compatibility on all targets.
+set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
+
 # Loaded only when AAudio is available. Resolve libaaudio dynamically to retain minSdk 16.
 add_library(hur_aaudio SHARED aaudio_output.cpp)
 target_compile_features(hur_aaudio PRIVATE cxx_std_17)
 target_compile_options(hur_aaudio PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(hur_aaudio PRIVATE log dl)
-
-# Force 16 KB memory page size alignment for Android 15+ compatibility
-set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
 
 add_library(hur_xyauto SHARED xyauto_projection_property.cpp)
 target_compile_features(hur_xyauto PRIVATE cxx_std_17)
@@ -101,3 +101,25 @@ endif()
 target_link_options(hur_time_stretch PRIVATE -nostdlib++)
 target_link_libraries(hur_time_stretch PRIVATE m)
 # The DSP and radix-2 FFT are independent implementations; no vendor libraries.
+
+# =========================================================================
+# Huawei HiCar USB network backend (lwIP 2.2.1 + JNI, no proprietary SDK)
+# =========================================================================
+# Independent Kotlin protocol stack in com.hicar.explorer uses app-owned
+# lwIP TCP/IP over USB CDC NCM. Built for every ABI with 16 KB alignment.
+set(HICAR_USB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/hicar_usb")
+set(LWIP_DIR "${HICAR_USB_DIR}/vendor/lwip")
+file(GLOB HICAR_LWIP_CORE_SRCS CONFIGURE_DEPENDS
+    ${LWIP_DIR}/src/core/*.c
+    ${LWIP_DIR}/src/core/ipv4/*.c)
+
+add_library(hicar_usb_core STATIC
+    ${HICAR_USB_DIR}/usb_ip.cpp
+    ${HICAR_LWIP_CORE_SRCS})
+target_include_directories(hicar_usb_core PUBLIC
+    ${HICAR_USB_DIR} ${HICAR_USB_DIR}/port ${LWIP_DIR}/src/include)
+target_compile_features(hicar_usb_core PRIVATE cxx_std_17)
+
+add_library(hicar_usb_ip SHARED ${HICAR_USB_DIR}/usb_ip_jni.cpp)
+target_link_libraries(hicar_usb_ip PRIVATE hicar_usb_core)
+target_link_options(hicar_usb_ip PRIVATE "-Wl,-z,max-page-size=16384")

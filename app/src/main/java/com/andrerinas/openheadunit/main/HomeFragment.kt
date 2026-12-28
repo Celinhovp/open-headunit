@@ -123,6 +123,7 @@ class HomeFragment : Fragment() {
 
     private lateinit var selfModeTile: View
     private lateinit var usbTile: View
+    private var hiCarTile: View? = null
     private lateinit var settingsTile: View
     private lateinit var wifiTile: View
     private lateinit var exitButton: View
@@ -229,6 +230,7 @@ class HomeFragment : Fragment() {
         LayoutInflater.from(container.context).inflate(R.layout.fragment_home, container, true)
         selfModeTile = container.findViewById(R.id.self_mode_button)
         usbTile = container.findViewById(R.id.usb_button)
+        hiCarTile = container.findViewById(R.id.hicar_button)
         settingsTile = container.findViewById(R.id.settings_button)
         wifiTile = container.findViewById(R.id.wifi_button)
         exitButton = container.findViewById(R.id.exit_button)
@@ -548,6 +550,7 @@ class HomeFragment : Fragment() {
             )
         )
         this.decision = decision
+        hiCarTile?.visibility = if (appSettings.hiCarEnabled) View.VISIBLE else View.GONE
         // A connection that starts under the hint takes the screen back; the hint was seen.
         if (pagesHint != null && (commManager.isConnected || !HomePagesHintPolicy.isIdle(decision.status))) {
             pagesHint?.close(HomePagesHintView.Reason.LEFT)
@@ -1887,6 +1890,9 @@ class HomeFragment : Fragment() {
         sidebarAppsButton?.setOnClickListener { openAppDrawer() }
         exitButton.setOnClickListener { exitApp() }
         selfModeTile.setOnClickListener { onSelfModeClicked() }
+        hiCarTile?.setOnClickListener {
+            startActivity(com.andrerinas.openheadunit.hicar.HiCarProjectionActivity.intent(requireContext()))
+        }
         usbTile.setOnClickListener { onUsbClicked() }
         wifiTile.setOnClickListener { onWifiClicked() }
         wifiTile.setOnLongClickListener {

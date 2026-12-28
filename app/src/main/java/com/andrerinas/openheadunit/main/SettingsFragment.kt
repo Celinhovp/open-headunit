@@ -252,6 +252,7 @@ class SettingsFragment : Fragment() {
     private var pendingKeepDummyVpnDuringSession by pending::keepDummyVpnDuringSession
     private var pendingCarPlayBoxEnabled by pending::carPlayBoxEnabled
     private var pendingCarPlayNativeEnabled by pending::carPlayNativeEnabled
+    private var pendingHiCarEnabled by pending::hiCarEnabled
     private var pendingCarPlayWirelessLink by pending::carPlayWirelessLink
     private var pendingCarPlayNetworkSsid by pending::carPlayNetworkSsid
     private var pendingCarPlayNetworkPassword by pending::carPlayNetworkPassword
@@ -820,6 +821,7 @@ class SettingsFragment : Fragment() {
         pendingAllowExternalConfiguration?.let { if (it != settings.allowExternalConfiguration) settings.allowExternalConfiguration = it }
         pendingKeepDummyVpnDuringSession?.let { if (it != settings.keepDummyVpnDuringSession) settings.keepDummyVpnDuringSession = it }
         pendingCarPlayBoxEnabled?.let { if (it != settings.carPlayBoxEnabled) settings.carPlayBoxEnabled = it }
+        pendingHiCarEnabled?.let { if (it != settings.hiCarEnabled) settings.hiCarEnabled = it }
         if (pending.saveCarPlayNativeTo(settings)) restartCarPlayWireless()
 
         val wirelessConfigBefore = wirelessRearmConfig()
@@ -1337,6 +1339,32 @@ class SettingsFragment : Fragment() {
                         updateSettingsList()
                     }
                 )
+            }
+        ))
+
+        // --- Huawei HiCar (autonomous receiver, no vendor SDK) ---
+        items.add(SettingItem.CategoryHeader("hiCar", R.string.category_hicar))
+
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "hiCarEnabled",
+            nameResId = R.string.hicar_enabled,
+            descriptionResId = R.string.hicar_enabled_description,
+            isChecked = pendingHiCarEnabled ?: false,
+            searchKeywords = "hicar huawei projection wireless usb",
+            onCheckedChanged = { isChecked ->
+                pendingHiCarEnabled = isChecked
+                checkChanges()
+                updateSettingsList()
+            }
+        ))
+
+        items.add(SettingItem.SettingEntry(
+            stableId = "hiCarStatus",
+            nameResId = R.string.hicar_status,
+            value = getString(R.string.hicar_status_hint),
+            searchKeywords = "hicar huawei receiver wireless usb projection",
+            onClick = { _ ->
+                startActivity(com.andrerinas.openheadunit.hicar.HiCarProjectionActivity.intent(requireContext()))
             }
         ))
 

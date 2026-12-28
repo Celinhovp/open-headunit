@@ -80,6 +80,18 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/hicar_button"
+                    style="@style/HomeTile"
+                    android:visibility="gone">
+                    <ImageView
+                        style="@style/HomeTileIcon"
+                        app:srcCompat="@drawable/ic_hicar_white" />
+                    <com.andrerinas.openheadunit.view.WordFitTextView
+                        style="@style/HomeTileLabel.Wrap"
+                        android:text="@string/hicar" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/settings_button"
                     style="@style/HomeTile">
                     <ImageView

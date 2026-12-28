@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 import java.io.FileInputStream
@@ -264,6 +265,31 @@ android {
                 }
                 output.outputFileName = outputFileName
             }
+    }
+}
+
+// Export each successfully assembled APK to the workspace folder.
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        val variantName = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val assembleName = "assemble$variantName"
+        val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
+        val exportDirectory = rootProject.projectDir.parentFile
+        val exportTask = tasks.register("export${variantName}Apk") {
+            inputs.dir(apkDirectory)
+            onlyIf {
+                val assemble = tasks.findByName(assembleName)
+                assemble != null && assemble.state.executed && assemble.state.failure == null
+            }
+            doLast {
+                apkDirectory.get().asFile.listFiles()
+                    ?.filter { it.isFile && it.extension == "apk" }
+                    ?.forEach { it.copyTo(exportDirectory.resolve(it.name), overwrite = true) }
+            }
+        }
+        tasks.matching { it.name == assembleName }.configureEach {
+            finalizedBy(exportTask)
+        }
     }
 }
 

@@ -66,6 +66,7 @@ class SettingsPendingCopy {
     var keepDummyVpnDuringSession: Boolean? = null
     var carPlayBoxEnabled: Boolean? = null
     var carPlayNativeEnabled: Boolean? = null
+    var hiCarEnabled: Boolean? = null
     var carPlayWirelessLink: CarPlayWirelessLink? = null
     var carPlayNetworkSsid: String? = null
     var carPlayNetworkPassword: String? = null
@@ -180,6 +181,7 @@ class SettingsPendingCopy {
         keepDummyVpnDuringSession = settings.keepDummyVpnDuringSession
         carPlayBoxEnabled = settings.carPlayBoxEnabled
         carPlayNativeEnabled = settings.carPlayNativeEnabled
+        hiCarEnabled = settings.hiCarEnabled
         carPlayWirelessLink = settings.carPlayWirelessLink
         carPlayNetworkSsid = settings.carPlayNetworkSsid
         carPlayNetworkPassword = settings.carPlayNetworkPassword
@@ -308,6 +310,7 @@ class SettingsPendingCopy {
         keepDummyVpnDuringSession != settings.keepDummyVpnDuringSession ||
         carPlayBoxEnabled != settings.carPlayBoxEnabled ||
         carPlayNativeEnabled != settings.carPlayNativeEnabled ||
+        hiCarEnabled != settings.hiCarEnabled ||
         carPlayWirelessLink != settings.carPlayWirelessLink ||
         carPlayNetworkSsid != settings.carPlayNetworkSsid ||
         carPlayNetworkPassword != settings.carPlayNetworkPassword ||
