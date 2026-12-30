@@ -1137,11 +1137,26 @@ class HiCarBtServer(
                     WifiP2pManager.P2P_UNSUPPORTED -> "P2P_UNSUPPORTED"
                     else -> "ERROR ($reason)"
                 }
-                if (reason == WifiP2pManager.BUSY && attempt < 2) {
-                    Log.w(TAG, "createGroup failed: BUSY (attempt ${attempt + 1}), retrying in 1500ms...")
+                if (reason == WifiP2pManager.BUSY && attempt < 5) {
+                    val delayMs = (1500L shl attempt).coerceAtMost(10000L)
+                    Log.w(TAG, "createGroup BUSY (attempt ${attempt + 1}); checking group in ${delayMs}ms")
                     android.os.Handler(Looper.getMainLooper()).postDelayed({
-                        createGroupInternal(attempt + 1)
-                    }, 1500L)
+                        if (running.get() && !isUsbConnection() && wifiP2pChannel === channel) {
+                            wifiP2pManager?.requestGroupInfo(channel) { group ->
+                                if (running.get() && !isUsbConnection() && wifiP2pChannel === channel) {
+                                    val lastSsid = context.getSharedPreferences("hicar_connection", Context.MODE_PRIVATE)
+                                        .getString("last_group_ssid", null)
+                                    if (group != null && group.isGroupOwner && !group.passphrase.isNullOrEmpty() &&
+                                        (group.networkName == p2pSsid || group.networkName == lastSsid)) {
+                                        p2pGroupCreated = true
+                                        queryGroupInfo()
+                                    } else {
+                                        createGroupInternal(attempt + 1)
+                                    }
+                                }
+                            }
+                        }
+                    }, delayMs)
                     return
                 }
                 Log.w(TAG, "createGroup failed: $msg, trying legacy createGroup...")
