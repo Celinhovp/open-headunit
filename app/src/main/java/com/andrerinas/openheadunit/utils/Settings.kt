@@ -221,7 +221,8 @@ class Settings(private val context: Context) {
     enum class ExitAction(val value: Int) {
         OEM_LAUNCHER(0),
         APP_HOME(1),
-        DISCONNECT(2);
+        DISCONNECT(2),
+        EXIT_DIALOG(3);
 
         companion object {
             private val map = values().associateBy(ExitAction::value)
@@ -402,6 +403,42 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("night-mode-threshold-lux", 100)
         set(value) {
             prefs.edit().putInt("night-mode-threshold-lux", value).apply()
+        }
+
+    var lightSensorHysteresisPercent: Int
+        get() = prefs.getInt(
+            "light-sensor-hysteresis-percent",
+            LightSensorNightPolicy.DEFAULT_HYSTERESIS_PERCENT
+        ).coerceIn(
+            LightSensorNightPolicy.MIN_HYSTERESIS_PERCENT,
+            LightSensorNightPolicy.MAX_HYSTERESIS_PERCENT
+        )
+        set(value) {
+            prefs.edit().putInt(
+                "light-sensor-hysteresis-percent",
+                value.coerceIn(
+                    LightSensorNightPolicy.MIN_HYSTERESIS_PERCENT,
+                    LightSensorNightPolicy.MAX_HYSTERESIS_PERCENT
+                )
+            ).apply()
+        }
+
+    var lightSensorSwitchDelaySec: Int
+        get() = prefs.getInt(
+            "light-sensor-switch-delay-sec",
+            LightSensorNightPolicy.DEFAULT_DELAY_SEC
+        ).coerceIn(
+            LightSensorNightPolicy.MIN_DELAY_SEC,
+            LightSensorNightPolicy.MAX_DELAY_SEC
+        )
+        set(value) {
+            prefs.edit().putInt(
+                "light-sensor-switch-delay-sec",
+                value.coerceIn(
+                    LightSensorNightPolicy.MIN_DELAY_SEC,
+                    LightSensorNightPolicy.MAX_DELAY_SEC
+                )
+            ).apply()
         }
 
     var nightModeThresholdBrightness: Int
@@ -591,10 +628,22 @@ class Settings(private val context: Context) {
 
     val dpiAutoLayoutPane: DisplayLayoutPolicy.Pane? get() = DisplayLayoutPolicy.Pane.fromStored(dpiAutoLayout)
 
-    /** The DPI screen's "Use anyway": send a stored DPI above the canvas floor (HUIG or portrait) as is. */
+    /** The DPI screen's landscape "Use anyway": send a stored DPI above the HUIG canvas floor as is. */
     var dpiFloorOverride: Boolean
         get() = prefs.getBoolean("dpi-floor-override", false)
         set(value) { prefs.edit().putBoolean("dpi-floor-override", value).apply() }
+
+    /** The DPI screen's "Use anyway" in portrait: send a stored DPI above the touch cap. */
+    var dpiPortraitOverride: Boolean
+        get() = prefs.getBoolean("dpi-portrait-override", false)
+        set(value) { prefs.edit().putBoolean("dpi-portrait-override", value).apply() }
+
+    /** The "Use anyway" flag of one orientation; neither orientation reads the other's. */
+    fun dpiOverride(portrait: Boolean): Boolean = if (portrait) dpiPortraitOverride else dpiFloorOverride
+
+    fun setDpiOverride(portrait: Boolean, value: Boolean) {
+        if (portrait) dpiPortraitOverride = value else dpiFloorOverride = value
+    }
 
     /** The wizard's screen size, a [SystemOptimizer.DisplaySizePreset] name; null until picked. */
     var displaySizePreset: String?
@@ -1227,17 +1276,6 @@ class Settings(private val context: Context) {
         }
 
     /** The WiFi Direct group an endpoint last went out on, kept apart from the identity retirement clears. */
-    /**
-     * The channel a phone once answered `NO_SUPPORTED_WIFI_CHANNELS(-8)` to, or 0 for none.
-     *
-     * No endpoint is advertised for that channel again until the group is measured on a different
-     * one. Kept as a frequency rather than a flag so a group that genuinely moves is advertised
-     * again without anyone clearing it, and so the record cannot outlive the wall it describes.
-     */
-    var wppRefusedChannelMhz: Int
-        get() = prefs.getInt("wpp-refused-channel-mhz", 0)
-        set(value) { prefs.edit().putInt("wpp-refused-channel-mhz", value).apply() }
-
     var wifiDirectAdvertisedEndpoint: SoftApAdvertisedEndpoint?
         get() {
             val ssid = prefs.getString("wifi-direct-advertised-endpoint-ssid", null) ?: return null
@@ -1873,6 +1911,14 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("mic-input-source", 0) // Default: DEFAULT
         set(value) { prefs.edit().putInt("mic-input-source", value).apply() }
 
+    /**
+     * Preferred microphone input device key (`<type>|<address>|<productName>`) on API 23+,
+     * or empty string for Automatic (System Default). Falls back automatically when offline.
+     */
+    var micPreferredDevice: String
+        get() = prefs.getString("mic-preferred-device", "") ?: ""
+        set(value) { prefs.edit().putString("mic-preferred-device", value).apply() }
+
     // Keep the existing default when this key is absent. Explicit low-latency choices
     // still use the adaptive sink, and saved values are never migrated implicitly.
     var audioLatencyMultiplier: Int
@@ -2439,7 +2485,7 @@ class Settings(private val context: Context) {
             prefs.edit().putBoolean("show-fps-counter", value).apply()
         }
 
-    // Which top corner the performance overlay sits in, for a panel whose OEM bar covers the other.
+    // A top corner or a custom place for the performance overlay, for a panel whose OEM bar covers part of it.
     var overlayPosition: OverlayPosition
         get() {
             val value = prefs.getInt("overlay-position", 0)
@@ -2448,6 +2494,18 @@ class Settings(private val context: Context) {
         set(value) {
             prefs.edit().putInt("overlay-position", value.value).apply()
         }
+
+    // Used by OverlayPosition.CUSTOM only: the share of the free room left of and above the box.
+    var overlayXPercent: Int
+        get() = prefs.getInt("overlay-x-percent", 0).coerceIn(0, 100)
+        set(value) { prefs.edit().putInt("overlay-x-percent", value.coerceIn(0, 100)).apply() }
+
+    var overlayYPercent: Int
+        get() = prefs.getInt("overlay-y-percent", 0).coerceIn(0, 100)
+        set(value) { prefs.edit().putInt("overlay-y-percent", value.coerceIn(0, 100)).apply() }
+
+    val hasOverlayXPercent: Boolean
+        get() = prefs.contains("overlay-x-percent")
 
     // One bit per overlay line; the default keeps all four.
     var overlayFields: Set<PerformanceOverlayField>
@@ -2931,7 +2989,8 @@ class Settings(private val context: Context) {
 
     enum class OverlayPosition(val value: Int) {
         LEFT(0),
-        RIGHT(1);
+        RIGHT(1),
+        CUSTOM(2);
 
         companion object {
             private val map = values().associateBy(OverlayPosition::value)

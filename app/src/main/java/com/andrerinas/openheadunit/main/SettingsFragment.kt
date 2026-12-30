@@ -2639,7 +2639,8 @@ class SettingsFragment : Fragment() {
             val exitActions = arrayOf(
                 getString(R.string.aa_exit_action_oem_launcher),
                 getString(R.string.aa_exit_action_app_home),
-                getString(R.string.aa_exit_action_disconnect)
+                getString(R.string.aa_exit_action_disconnect),
+                getString(R.string.aa_exit_action_dialog)
             )
             val currentExitActionIdx = (pendingAaExitAction ?: settings.rawAaExitAction).value
             items.add(SettingItem.SettingEntry(
@@ -3172,7 +3173,11 @@ class SettingsFragment : Fragment() {
                 overlayLabels,
                 getString(R.string.appearance_off),
                 getString(R.string.performance_overlay_no_lines),
-                getString(if (settings.overlayPosition == Settings.OverlayPosition.RIGHT) R.string.margin_right else R.string.margin_left).lowercase(),
+                getString(when (settings.overlayPosition) {
+                    Settings.OverlayPosition.LEFT -> R.string.margin_left
+                    Settings.OverlayPosition.RIGHT -> R.string.margin_right
+                    Settings.OverlayPosition.CUSTOM -> R.string.overlay_position_custom
+                }).lowercase(),
                 settings.overlayOrder
             ),
             searchKeywords = kw(
@@ -3813,8 +3818,11 @@ class SettingsFragment : Fragment() {
         val preset = com.andrerinas.openheadunit.utils.OnboardingDisplayPolicy.initialPreset(
             settings.displaySizePreset, com.andrerinas.openheadunit.utils.SystemOptimizer.DisplaySizePreset.SMALL_7_8
         )
-        val portrait = com.andrerinas.openheadunit.utils.AnnouncedDensityPolicy.projectsPortrait(
-            pendingScreenOrientation ?: settings.screenOrientation
+        val portrait = com.andrerinas.openheadunit.utils.AnnouncedDensityPolicy.previewPortrait(
+            pendingScreenOrientation ?: settings.screenOrientation, android.os.Build.VERSION.SDK_INT,
+            resources.configuration.smallestScreenWidthDp,
+            com.andrerinas.openheadunit.utils.HeadUnitScreenConfig.isSplitOrFreeform(requireActivity()),
+            resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT,
         )
         val (ow, oh) = com.andrerinas.openheadunit.utils.AnnouncedDensityPolicy.orientPanel(pw, ph, portrait)
         val fit = pendingVideoFitMode ?: settings.videoFitMode
@@ -3823,7 +3831,8 @@ class SettingsFragment : Fragment() {
             fit, ow, oh, res.width, res.height, pendingPixelAspectRatioE4 ?: settings.pixelAspectRatioE4
         )
         val d = com.andrerinas.openheadunit.utils.AnnouncedDensityPolicy.decide(
-            stored, preset, vw, vh, par, settings.dpiFloorOverride, ow, oh, settings.dpiAutoLayoutPane
+            stored, preset, vw, vh, par, settings.dpiFloorOverride, ow, oh, settings.dpiAutoLayoutPane,
+            portraitOverride = settings.dpiPortraitOverride
         )
         val (sw, sh) = com.andrerinas.openheadunit.utils.AnnouncedDensityPolicy.phoneCanvas(vw, vh, par)
         val cw = com.andrerinas.openheadunit.utils.AnnouncedDensityPolicy.canvasDp(sw, d.announced)
@@ -5980,10 +5989,8 @@ class SettingsFragment : Fragment() {
         private val SAVE_ITEM_ID = 1001
 
         /**
-         * List position carried across an activity recreate. SettingsActivity rebuilds its nav
-         * graph on recreate, which starts a fresh instance of this fragment without its saved
-         * state, so the position (and with it the highlighted group) is handed over here.
-         * SettingsActivity clears it on a normal open.
+         * A second recreate with a sub-screen open saves no position, since this view was never built.
+         * This carries it over. SettingsActivity clears it on a normal open.
          */
         @JvmStatic
         var carriedScroll: android.os.Parcelable? = null
