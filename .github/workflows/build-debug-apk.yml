@@ -1,4 +1,4 @@
-name: Build Debug APK
+name: Build HiCar Debug APK
 
 on:
   push:
@@ -8,6 +8,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: hicar-apk-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-debug:
@@ -22,23 +26,33 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Build APK
+        run: bash gradlew assembleGithubDebug --max-workers=2
 
-      - name: Build githubDebug APK
-        run: ./gradlew assembleGithubDebug
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hicar-debug-${{ github.sha }}
+          path: app/build/outputs/apk/github/debug/*.apk
+          if-no-files-found: error
 
-      - name: Publish Debug APK to GitHub Release
+      - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=$(ls app/build/outputs/apk/github/debug/*.apk | head -n 1)
-          echo "Publishing $APK"
-          gh release view debug-latest >/dev/null 2>&1 || \
-            gh release create debug-latest --target "${{ github.sha }}" --prerelease \
-              --title "Open Headunit — Debug (latest)" \
-              --notes "Build automática gerada pelo GitHub Actions a partir da branch main."
-          gh release upload debug-latest "$APK" --clobber
+          set -eu
+          APK=$(find app/build/outputs/apk/github/debug -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          TAG="hicar-debug-${GITHUB_SHA:0:12}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "Huawei HiCar (Experimental) — ${GITHUB_SHA:0:8}" \
+              --notes "APK debug automático do commit $GITHUB_SHA. Huawei HiCar experimental."
+          fi
+          gh release upload "$TAG" "$APK" --clobber
