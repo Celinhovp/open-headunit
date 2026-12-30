@@ -2250,7 +2250,7 @@
 
     <!-- Huawei HiCar (autonomous receiver, no vendor SDK) -->
     <string name="category_hicar">Huawei HiCar</string>
-    <string name="hicar">HiCar</string>
+    <string name="hicar">Huawei HiCar (Experimental)</string>
     <string name="hicar_title">HiCar (Huawei)</string>
     <string name="hicar_enabled">Enable HiCar</string>
     <string name="hicar_enabled_description">Show the HiCar receiver tile on Home.</string>
