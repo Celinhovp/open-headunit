@@ -50,9 +50,10 @@ jobs:
           APK=$(find app/build/outputs/apk/github/debug -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$APK"
           TAG="hicar-debug-${GITHUB_SHA:0:12}"
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "Huawei HiCar (Experimental) — ${GITHUB_SHA:0:8}" \
-              --notes "APK debug automático do commit $GITHUB_SHA. Huawei HiCar experimental."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; preserving its APK."
+            exit 0
           fi
-          gh release upload "$TAG" "$APK" --clobber
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --prerelease \
+            --title "Huawei HiCar (Experimental) — ${GITHUB_SHA:0:8}" \
+            --notes "APK debug automático do commit $GITHUB_SHA. Huawei HiCar experimental."
